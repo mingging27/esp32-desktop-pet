@@ -269,7 +269,9 @@ void initializeIMU() {
 
   // CST816T 터치 센서와 같은 I2C 버스(Wire)를 공유한다.
   // QMI8658C 기본 주소는 0x6B, 보드 I2C 핀은 SDA=11 / SCL=10.
-  if (!qmi.begin(Wire, 0x6B, IIC_SDA, IIC_SCL)) {
+  // Wire는 CST816T 터치 센서 초기화 과정에서 이미 시작했으므로
+  // 여기서는 기존 I2C 버스를 그대로 공유하고 핀 재초기화를 하지 않는다.
+  if (!qmi.begin(Wire, 0x6B)) {
     USBSerial.println("QMI8658 initialization failed!");
     USBSerial.println("Shake detection is disabled.");
     imuReady = false;
@@ -310,6 +312,25 @@ void initializeIMU() {
 // 흔들기 감지 및 어지러운 표정 처리
 // =====================================
 void updateShake() {
+  unsigned long now = millis();
+
+  // 어지러운 상태의 종료는 센서 데이터 수신 여부와 관계없이 처리한다.
+  if (isDizzy && now >= dizzyUntil) {
+    isDizzy = false;
+    showingWeather = weatherBeforeDizzy;
+
+    if (showingWeather) {
+      drawWeatherScreen();
+    } else {
+      drawPet(false);
+      nextBlink = now + 3000;
+    }
+
+    autoBlinking = false;
+    USBSerial.println("Pet recovered!");
+    return;
+  }
+
   if (!imuReady || !qmi.isDataReady()) {
     return;
   }
@@ -320,8 +341,6 @@ void updateShake() {
   if (!accelOK || !gyroOK) {
     return;
   }
-
-  unsigned long now = millis();
 
   // 가속도는 m/s² 단위이므로 연속 샘플 간 변화량을 계산한다.
   float accelerationChange = 0.0f;
@@ -353,22 +372,6 @@ void updateShake() {
   bool shaken =
     (gyroMagnitude > 220.0f) ||
     (accelerationChange > 8.3f);
-
-  // 어지러운 상태가 끝났는지 확인
-  if (isDizzy && now >= dizzyUntil) {
-    isDizzy = false;
-    showingWeather = weatherBeforeDizzy;
-
-    if (showingWeather) {
-      drawWeatherScreen();
-    } else {
-      drawPet(false);
-      nextBlink = now + 3000;
-    }
-
-    USBSerial.println("Pet recovered!");
-    return;
-  }
 
   // 이미 어지럽거나, 터치 중이거나, 쿨다운 중이면 새 흔들기 무시
   if (
