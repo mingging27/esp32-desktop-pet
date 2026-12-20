@@ -1,0 +1,6 @@
+# Wi-Fi 이름·비밀번호는 절대 올리지 않아요
+MyFirstPet/secrets.h
+# 보드 예제에서 복사해 오는 핀 설정 파일
+MyFirstPet/pin_config.h
+.DS_Store
+build/
